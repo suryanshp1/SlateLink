@@ -1,0 +1,23 @@
+SlateLink
+Copyright (c) 2026 SlateLink Contributors
+
+This project is dual-licensed under the MIT License (LICENSE-MIT) or the
+Apache License, Version 2.0 (LICENSE-APACHE), at your option.
+
+Third-Party Notices
+-------------------
+
+1. Figtree Font
+   Location: web-client/font.css, web-client/OFL.txt
+   Copyright (c) 2022 The Figtree Project Authors
+   (https://github.com/erikdkennedy/figtree)
+   License: SIL Open Font License, Version 1.1 (see web-client/OFL.txt)
+
+Optional Licensing Verification Module
+--------------------------------------
+
+The core crate retains an optional offline Ed25519 license-key verification
+helper (`slatelink_core::security::verify_offline_license_key`) and status
+structs for downstream distributions that choose to offer signed pro/commercial
+builds. The open-source repository itself is free and dual-licensed under
+MIT OR Apache-2.0.

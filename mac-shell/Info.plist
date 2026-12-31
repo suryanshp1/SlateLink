@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>SlateLink</string>
+    <key>CFBundleExecutable</key>
+    <string>SlateLinkApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.slatelink.app</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>SlateLink</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>SlateLink serves a local companion workspace to devices on your Wi-Fi or isolated USB-C tunnel.</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>SlateLink captures your screen or virtual display so paired devices can mirror or extend your Mac.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>SlateLink streams Mac system audio to paired devices using Core Audio Process Tap without virtual audio drivers.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>SlateLink uses Apple Events to adjust system volume, control playback in Music, and quit apps when requested from a paired device.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_slatelink._tcp</string>
+    </array>
+</dict>
+</plist>

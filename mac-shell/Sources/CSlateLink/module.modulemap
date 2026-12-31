@@ -1,0 +1,4 @@
+module CSlateLink [system] {
+    header "../../../crates/slatelink-core/include/slatelink_core.h"
+    export *
+}

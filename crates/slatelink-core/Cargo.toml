@@ -1,0 +1,38 @@
+[package]
+name = "slatelink-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Core Rust library for SlateLink: local pairing, virtual display probing, input injection, and zero-cloud streaming."
+keywords = ["macos", "remote-desktop", "trackpad", "virtual-display", "websocket"]
+categories = ["network-programming", "os::macos-apis"]
+
+[lib]
+name = "slatelink_core"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+tokio.workspace = true
+axum.workspace = true
+hyper.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ring.workspace = true
+base64.workspace = true
+hex.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+parking_lot.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+png.workspace = true
+qrcode.workspace = true
+libc.workspace = true
+bytes.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

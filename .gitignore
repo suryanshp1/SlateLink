@@ -1,0 +1,47 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Swift Package Manager & Xcode
+mac-shell/.build/
+mac-shell/.swiftpm/
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+
+# Packaged application & release artifacts
+/dist/
+*.dmg
+*.pkg
+*.zip
+*.sha256
+
+# Local signing, keys, and certificates (never commit!)
+*.p12
+*.pfx
+*.cer
+*.pem
+*.key
+*.mobileprovision
+*.entitlements.local
+
+# Local visual/design scratch artifacts
+/.taste-skill/
+
+# macOS & OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & temporary files
+*.log
+/tmp/

@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#faf8f5" />
+  <title>SlateLink — Touchscreen for Mac</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/font.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- ==================== PAIRING VIEW ==================== -->
+    <div id="view-pair" class="pair-page">
+      <header class="pair-topbar">
+        <div class="brand-lockup">
+          <img src="/icon.svg" alt="" class="brand-icon" width="32" height="32" />
+          <div>
+            <div class="brand-title">SlateLink</div>
+            <div class="brand-sub" id="host-label">Touchscreen for Mac</div>
+          </div>
+        </div>
+        <span class="scope-chip" id="pair-transport">Local Wi-Fi · Direct</span>
+      </header>
+
+      <main class="pair-grid">
+        <section class="pair-left">
+          <h1 class="pair-heading">Control your Mac right from this screen.</h1>
+          <p class="pair-lead">
+            Mirror or extend your display, glide like a trackpad, type with real Mac shortcuts, and switch apps. Everything stays directly on your local network.
+          </p>
+
+          <form id="pair-form" class="pair-form" novalidate>
+            <label class="warm-label" for="device-name">Device name</label>
+            <div class="pair-input-row">
+              <input
+                id="device-name"
+                name="deviceName"
+                type="text"
+                class="warm-input"
+                maxlength="48"
+                autocomplete="off"
+                placeholder="e.g. My iPhone, iPad Pro"
+                required
+              />
+              <button type="submit" id="btn-pair" class="btn-accent">Request access</button>
+            </div>
+            <p id="pair-error" class="pair-error" role="alert" hidden></p>
+            <div class="pair-secondary-actions">
+              <button type="button" id="btn-cancel-pair" class="btn-warm-ghost" hidden>Cancel request</button>
+              <button type="button" id="btn-retry-pair" class="btn-warm-ghost" hidden>Try again</button>
+            </div>
+          </form>
+
+          <div class="how-grid">
+            <article class="how-card">
+              <div class="how-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.2"/><rect x="14" y="4" width="6" height="6" rx="1.2"/><rect x="4" y="14" width="6" height="6" rx="1.2"/><path d="M14 14h3v3h-3zM18 18h2v2h-2zM18 14h2v2h-2z"/></svg>
+              </div>
+              <h3>Scan to pair</h3>
+              <p>A one-time nonce keeps setup instant and prevents anyone else from reusing the link.</p>
+            </article>
+            <article class="how-card">
+              <div class="how-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8.5 12h7M12 9v6"/></svg>
+              </div>
+              <h3>Confirm a 6-digit code</h3>
+              <p>Match the 6-digit verification code on your Mac, then tap Allow once.</p>
+            </article>
+            <article class="how-card">
+              <div class="how-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+              </div>
+              <h3>Private by design</h3>
+              <p>No accounts, no cloud relay, no telemetry. Revoke any device anytime from your Mac.</p>
+            </article>
+          </div>
+        </section>
+
+        <aside class="pair-right">
+          <div class="pair-status-card">
+            <div class="card-head-row">
+              <h2>Security check</h2>
+              <span id="pair-state-badge" class="status-badge">Ready</span>
+            </div>
+            <p class="card-copy" id="pair-status-copy">
+              Request access, then match the 6-digit code in SlateLink on your Mac.
+            </p>
+
+            <div id="sas-box" class="sas-panel" aria-live="polite" hidden>
+              <span class="sas-eyebrow">VERIFICATION CODE</span>
+              <strong id="sas-code" class="sas-digits">------</strong>
+              <span class="sas-waiting">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                Waiting for Mac approval…
+              </span>
+            </div>
+
+            <dl class="host-facts">
+              <div><dt>Host</dt><dd id="pair-host-name">Checking…</dd></div>
+              <div><dt>Fingerprint</dt><dd id="pair-fp" class="tabular">—</dd></div>
+              <div><dt>Network</dt><dd id="pair-bind-mode">Local Wi-Fi</dd></div>
+            </dl>
+            <button type="button" id="btn-retry-host" class="btn-warm-ghost full-width" hidden>Retry host check</button>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- ==================== CONNECTED LIVE WORKSPACE ==================== -->
+    <main id="view-workspace" class="live-workspace" hidden>
+      <!-- Full-bleed live Mac canvas stage -->
+      <div class="live-stage" id="live-stage">
+        <div class="stage-rotate-layer" id="stage-rotate-layer">
+          <canvas id="screen-canvas" width="800" height="480" aria-label="Live Mac screen stream"></canvas>
+        </div>
+
+        <!-- Touch ripple & trailing dot feedback layer -->
+        <div id="ripple-layer" class="ripple-layer" aria-hidden="true"></div>
+
+        <!-- Real 2.5x pixel-magnifying loupe lens -->
+        <div id="touch-loupe" class="touch-loupe" hidden aria-hidden="true">
+          <canvas id="loupe-canvas" width="96" height="96"></canvas>
+          <span class="loupe-crosshair" aria-hidden="true"></span>
+        </div>
+
+        <!-- One-tap smart zoom pill (great for 4"-7.5" phones) -->
+        <button type="button" id="btn-quick-zoom" class="quick-zoom-pill" aria-label="Toggle 2.2x zoom" aria-pressed="false">1×</button>
+
+        <!-- Subtle top status pill (auto-fades during streaming) -->
+        <div id="top-pill" class="top-status-pill" aria-live="polite">
+          <span id="conn-dot" class="live-dot is-ok"></span>
+          <span id="top-pill-host" class="top-pill-host">Mac</span>
+          <span class="pill-sep">·</span>
+          <span id="telemetry-readout" class="tabular">-- ms · -- fps</span>
+          <span id="mode-indicator-chip" class="mode-chip">Touch</span>
+          <span id="sharp-badge" class="sharp-chip" hidden>4:4:4</span>
+        </div>
+
+        <!-- Reconnect / Permission Banner -->
+        <div id="reconnect-banner" class="floating-banner" role="status" aria-live="polite" hidden>
+          <span class="pulse-dot is-warn" aria-hidden="true"></span>
+          <span id="reconnect-text">Reconnecting to your Mac…</span>
+          <button type="button" id="btn-reconnect-now" class="banner-btn">Retry</button>
+        </div>
+
+        <div id="permission-banner" class="floating-banner is-amber" role="status" aria-live="polite" hidden>
+          <span id="permission-banner-text">Grant Screen Recording / Accessibility on your Mac.</span>
+        </div>
+
+        <!-- Empty/Loading Overlay -->
+        <div id="stage-empty" class="stage-empty">
+          <span class="warm-spinner" aria-hidden="true"></span>
+          <p id="stage-empty-msg">Connecting to your Mac…</p>
+          <div class="stage-empty-actions">
+            <button type="button" id="btn-empty-retry" class="banner-btn">Retry</button>
+            <button type="button" id="btn-empty-disconnect" class="stage-empty-ghost">Back to pairing</button>
+          </div>
+        </div>
+
+        <!-- Trackpad Gesture Overlay Hint (matches reference screenshot!) -->
+        <div id="trackpad-hint" class="trackpad-hint" hidden>
+          <strong>Trackpad</strong>
+          <p>One finger moves the pointer</p>
+          <p>Tap to click · two-finger tap to right-click</p>
+          <p>Two fingers scroll · double-tap and hold to drag</p>
+        </div>
+
+        <!-- Stylus telemetry mini pill (shown only when stylus used or eraser active) -->
+        <div id="stylus-pill" class="stylus-pill" hidden>
+          <span>Pressure <strong id="pressure-val" class="tabular">0.00</strong></span>
+          <span class="pill-sep">·</span>
+          <span>Tilt <strong id="tilt-val" class="tabular">0°, 0°</strong></span>
+          <button type="button" id="btn-eraser-chip" class="stylus-chip" aria-pressed="false">Eraser</button>
+        </div>
+      </div>
+
+      <!-- ==================== PORTRAIT SPLIT THUMB TRACKPAD (4"-7.5" PHONES) ==================== -->
+      <section id="split-trackpad" class="split-trackpad" aria-label="Thumb trackpad" hidden>
+        <div class="split-quick-row">
+          <button type="button" class="split-chip" data-split-key="esc">Esc</button>
+          <button type="button" class="split-chip" data-split-key="tab">Tab</button>
+          <button type="button" class="split-chip" data-split-key="cmd:space">Spotlight</button>
+          <button type="button" class="split-chip" data-split-action="mission_control">Spaces</button>
+          <button type="button" class="split-chip" data-split-key="return">⏎</button>
+        </div>
+        <div id="split-pad-surface" class="split-pad-surface">
+          <span class="split-pad-label">Slide to move · Tap to click · 2 fingers scroll</span>
+        </div>
+        <div class="split-mouse-row">
+          <button type="button" id="btn-split-left" class="split-mouse-btn">Click</button>
+          <button type="button" id="btn-split-drag" class="split-mouse-btn split-drag-btn" aria-pressed="false">Drag</button>
+          <button type="button" id="btn-split-right" class="split-mouse-btn">Right Click</button>
+        </div>
+      </section>
+
+      <!-- ==================== COLLAPSIBLE REAL MAC KEYBOARD ==================== -->
+      <div id="kb-drawer" class="kb-drawer" aria-label="Mac keyboard" hidden>
+        <div class="kb-header">
+          <div class="kb-header-left">
+            <span class="kb-title">Keyboard</span>
+            <span id="kb-active-mods" class="kb-active-mods" aria-live="polite"></span>
+          </div>
+          <div class="kb-header-actions">
+            <button type="button" class="kb-close-btn" id="btn-kb-hide" aria-label="Hide keyboard">
+              <svg viewBox="0 0 20 20"><path d="M5 7l5 5 5-5"/></svg>
+              <span>Hide</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="kb-row kb-modifiers">
+          <button type="button" class="kb-key kb-mod" data-mod="cmd" aria-pressed="false" title="Command">⌘</button>
+          <button type="button" class="kb-key kb-mod" data-mod="alt" aria-pressed="false" title="Option">⌥</button>
+          <button type="button" class="kb-key kb-mod" data-mod="ctrl" aria-pressed="false" title="Control">⌃</button>
+          <button type="button" class="kb-key kb-mod" data-mod="shift" aria-pressed="false" title="Shift">⇧</button>
+          <button type="button" class="kb-key" data-key="esc">esc</button>
+          <button type="button" class="kb-key" data-key="tab" title="Tab">⇥</button>
+          <button type="button" class="kb-key" data-key="left" aria-label="Arrow left">←</button>
+          <button type="button" class="kb-key" data-key="up" aria-label="Arrow up">↑</button>
+          <button type="button" class="kb-key" data-key="down" aria-label="Arrow down">↓</button>
+          <button type="button" class="kb-key" data-key="right" aria-label="Arrow right">→</button>
+          <button type="button" class="kb-key" data-key="backspace" title="Delete">⌫</button>
+          <button type="button" class="kb-key" data-key="forward_delete" title="Forward Delete">⌦</button>
+          <button type="button" class="kb-key" data-key="return" title="Return">↩</button>
+          <button type="button" class="kb-key kb-fn" data-key="f1">F1</button>
+          <button type="button" class="kb-key kb-fn" data-key="f2">F2</button>
+          <button type="button" class="kb-key kb-fn" data-key="f3">F3</button>
+          <button type="button" class="kb-key kb-fn" data-key="f4">F4</button>
+          <button type="button" class="kb-key kb-fn" data-key="f5">F5</button>
+          <button type="button" class="kb-key kb-fn" data-key="f6">F6</button>
+          <button type="button" class="kb-key kb-fn" data-key="f7">F7</button>
+          <button type="button" class="kb-key kb-fn" data-key="f8">F8</button>
+          <button type="button" class="kb-key kb-fn" data-key="f9">F9</button>
+          <button type="button" class="kb-key kb-fn" data-key="f10">F10</button>
+          <button type="button" class="kb-key kb-fn" data-key="f11">F11</button>
+          <button type="button" class="kb-key kb-fn" data-key="f12">F12</button>
+        </div>
+
+        <div class="kb-row kb-shortcuts" aria-label="One-tap shortcuts">
+          <button type="button" class="kb-chip" data-combo="cmd:c">Copy <span>⌘C</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:v">Paste <span>⌘V</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:x">Cut <span>⌘X</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:z">Undo <span>⌘Z</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd,shift:z">Redo <span>⌘⇧Z</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:a">Select All <span>⌘A</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:space">Spotlight <span>⌘Space</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:tab">App Switcher <span>⌘Tab</span></button>
+          <button type="button" class="kb-chip" data-sys-action="mission_control">Mission Control</button>
+          <button type="button" class="kb-chip" data-combo="cmd:t">New Tab <span>⌘T</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:w">Close Tab <span>⌘W</span></button>
+          <button type="button" class="kb-chip" data-combo="cmd:f">Find <span>⌘F</span></button>
+        </div>
+
+        <form id="text-send-form" class="kb-type-row">
+          <input id="type-input" type="text" class="kb-type-input" placeholder="Type text to send to your Mac…" autocomplete="off" />
+          <button type="submit" class="kb-send-btn">Send</button>
+        </form>
+      </div>
+
+      <!-- ==================== MORE (...) POPOVER MENU ==================== -->
+      <div id="more-menu" class="more-menu" role="menu" hidden>
+        <div class="more-group">
+          <div class="more-label">Quality</div>
+          <div class="more-seg" role="group" aria-label="Stream quality">
+            <button type="button" class="more-seg-btn" data-quality="1280">Balanced</button>
+            <button type="button" class="more-seg-btn is-active" data-quality="1600">High</button>
+            <button type="button" class="more-seg-btn" data-quality="2240">Retina</button>
+          </div>
+        </div>
+        <div class="more-group">
+          <div class="more-label">Frame Rate</div>
+          <div class="more-seg" role="group" aria-label="Frame rate">
+            <button type="button" class="more-seg-btn" data-fps="15">15</button>
+            <button type="button" class="more-seg-btn" data-fps="30">30</button>
+            <button type="button" class="more-seg-btn is-active" data-fps="60">60 fps</button>
+          </div>
+        </div>
+        <div class="more-divider"></div>
+        <button type="button" class="more-item" id="btn-more-sharpen" role="menuitemcheckbox" aria-checked="true">
+          <span class="more-check" id="check-sharpen" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg></span>
+          <span>Sharp Text (4:4:4)</span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-sound" role="menuitemcheckbox" aria-checked="false">
+          <span class="more-check" id="check-sound" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg></span>
+          <span>Mac Sound</span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-mute-local" role="menuitemcheckbox" aria-checked="false">
+          <span class="more-check" id="check-mute-local" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg></span>
+          <span>Mute Mac Speakers</span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-loupe" role="menuitemcheckbox" aria-checked="true">
+          <span class="more-check" id="check-loupe" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg></span>
+          <span>Stylus Loupe</span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-palm" role="menuitemcheckbox" aria-checked="true">
+          <span class="more-check" id="check-palm" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg></span>
+          <span>Palm Reject</span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-split" role="menuitemcheckbox" aria-checked="false">
+          <span class="more-check" id="check-split" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-7.5"/></svg></span>
+          <span>Phone Split Trackpad</span>
+        </button>
+        <div class="more-divider"></div>
+        <button type="button" class="more-item" data-open-sheet="displays" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="12" height="9" rx="2"/><rect x="9" y="10" width="12" height="9" rx="2"/></svg></span>
+          <span>Displays…</span>
+          <span class="more-chev" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7.5 5l5 5-5 5"/></svg></span>
+        </button>
+        <button type="button" class="more-item" data-open-sheet="clipboard" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2.2"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 11h6M9 15h4"/></svg></span>
+          <span>Clipboard…</span>
+          <span class="more-chev" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7.5 5l5 5-5 5"/></svg></span>
+        </button>
+        <button type="button" class="more-item" data-open-sheet="files" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4.5 4.5M12 4l4.5 4.5M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg></span>
+          <span>Send Files…</span>
+          <span class="more-chev" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7.5 5l5 5-5 5"/></svg></span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-fullscreen" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
+          <span id="label-fullscreen">Fullscreen</span>
+        </button>
+        <button type="button" class="more-item" id="btn-more-rotate" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5"/></svg></span>
+          <span>Rotate 90°</span>
+        </button>
+        <button type="button" class="more-item more-mobile-only" id="btn-more-hide-dock" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></span>
+          <span>Hide Bar</span>
+        </button>
+        <div class="more-divider more-mobile-only"></div>
+        <button type="button" class="more-item more-danger more-mobile-only" id="btn-more-disconnect" role="menuitem">
+          <span class="more-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span>
+          <span>Disconnect</span>
+        </button>
+      </div>
+
+      <!-- Dock restore pill (shown only when navigation bar is hidden) -->
+      <button type="button" id="btn-dock-restore" class="dock-restore-pill" aria-label="Show navigation bar" hidden>
+        <svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>
+        <span>Show bar</span>
+      </button>
+
+      <!-- Toast -->
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- ==================== WARM MODAL SHEETS ==================== -->
+      <div id="sheet-backdrop" class="sheet-backdrop" hidden>
+        <div class="sheet-shell" id="sheet-shell" role="dialog" aria-modal="true" aria-labelledby="sheet-shell-title">
+          <div class="sheet-handle" aria-hidden="true"></div>
+          <header class="sheet-header">
+            <div class="sheet-spacer"></div>
+            <h2 id="sheet-shell-title">Controls</h2>
+            <button type="button" class="sheet-done" data-close-sheet>Done</button>
+          </header>
+          <nav class="sheet-tab-strip" id="sheet-tab-strip" aria-label="Switch panel">
+            <button type="button" class="sheet-tab-btn" data-open-sheet="controls">Controls</button>
+            <button type="button" class="sheet-tab-btn" data-open-sheet="apps">Apps</button>
+            <button type="button" class="sheet-tab-btn" data-open-sheet="displays">Displays</button>
+            <button type="button" class="sheet-tab-btn" data-open-sheet="clipboard">Clipboard</button>
+            <button type="button" class="sheet-tab-btn" data-open-sheet="files">Files</button>
+          </nav>
+
+        <!-- SHEET: DISPLAYS -->
+        <section id="sheet-displays" class="warm-sheet" hidden>
+
+          <div class="sheet-body displays-grid">
+            <div class="displays-col">
+              <div class="warm-card toggle-card">
+                <div class="tile-icon-box">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="5" width="12" height="9" rx="2"/><rect x="9" y="10" width="12" height="9" rx="2" fill="var(--accent-soft)"/></svg>
+                </div>
+                <div class="toggle-copy">
+                  <strong>Use as Second Display</strong>
+                  <span>Drag windows onto this device from your Mac.</span>
+                </div>
+                <label class="warm-switch">
+                  <input type="checkbox" id="toggle-second-display" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="sheet-section">
+                <div class="section-eyebrow">SIZE</div>
+                <div class="warm-seg" role="group" aria-label="Display size">
+                  <button type="button" class="warm-seg-btn" data-scale="larger">Larger</button>
+                  <button type="button" class="warm-seg-btn is-active" data-scale="default">Default</button>
+                  <button type="button" class="warm-seg-btn" data-scale="more_space">Space</button>
+                  <button type="button" class="warm-seg-btn" data-scale="match_client">Match</button>
+                  <button type="button" class="warm-seg-btn" data-scale="4k">4K</button>
+                </div>
+              </div>
+
+              <div class="sheet-section">
+                <div class="section-eyebrow">SHOW</div>
+                <select id="capture-target-select" class="warm-select" aria-label="Capture target">
+                  <option value="main">Primary display</option>
+                  <option value="virtual">Extended display</option>
+                </select>
+                <div class="chip-row">
+                  <button type="button" id="btn-fit-mode" class="warm-chip" aria-pressed="false">Fit screen</button>
+                  <button type="button" id="btn-flip-h" class="warm-chip" aria-pressed="false">Flip H</button>
+                  <button type="button" id="btn-flip-v" class="warm-chip" aria-pressed="false">Flip V</button>
+                  <button type="button" id="btn-reset-zoom" class="warm-chip" hidden>Reset zoom</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="displays-col">
+              <div class="sheet-section">
+                <div class="section-eyebrow">POSITION</div>
+                <p class="pos-sub">Where this screen sits next to your Mac's screen</p>
+                <div class="pos-diagram-card">
+                  <button type="button" class="pos-zone pos-above" data-placement="above">Above</button>
+                  <div class="pos-mid-row">
+                    <button type="button" class="pos-zone pos-side" data-placement="left">Left</button>
+                    <div class="pos-mac">Mac</div>
+                    <button type="button" class="pos-zone pos-side is-selected" data-placement="right">Right</button>
+                  </div>
+                  <button type="button" class="pos-zone pos-below" data-placement="below">Below</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SHEET: CONTROLS (MEDIA / VOLUME / BRIGHTNESS / SYSTEM / POWER) -->
+        <section id="sheet-controls" class="warm-sheet" hidden>
+
+          <div class="sheet-body">
+            <div class="section-eyebrow">MEDIA</div>
+            <div class="media-bar">
+              <button type="button" class="media-btn" data-sys-action="prev_track" aria-label="Previous track">
+                <svg viewBox="0 0 24 24"><path d="M19 6l-9 6 9 6V6zM5 6h2v12H5z" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button type="button" class="media-btn media-play" data-sys-action="play_pause" aria-label="Play or pause">
+                <svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+              </button>
+              <button type="button" class="media-btn" data-sys-action="next_track" aria-label="Next track">
+                <svg viewBox="0 0 24 24"><path d="M5 6l9 6-9 6V6zM17 6h2v12h-2z" fill="currentColor" stroke="none"/></svg>
+              </button>
+            </div>
+
+            <div class="controls-split">
+              <div>
+                <div class="section-eyebrow">VOLUME</div>
+                <div class="control-pill-group">
+                  <button type="button" class="ctrl-seg-btn" data-sys-action="vol_down" aria-label="Volume down">− Vol</button>
+                  <button type="button" class="ctrl-seg-btn" data-sys-action="mute" aria-label="Mute">Mute</button>
+                  <button type="button" class="ctrl-seg-btn" data-sys-action="vol_up" aria-label="Volume up">+ Vol</button>
+                </div>
+                <div class="slider-row">
+                  <input id="volume-slider" type="range" min="0" max="100" value="50" class="warm-slider" aria-label="Mac output volume" />
+                  <span id="volume-slider-val" class="slider-val">50%</span>
+                </div>
+              </div>
+              <div>
+                <div class="section-eyebrow">BRIGHTNESS</div>
+                <div class="control-pill-group">
+                  <button type="button" class="ctrl-seg-btn" data-sys-action="brightness_down" aria-label="Dimmer">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 4v1.5M12 18.5V20M4 12h1.5M18.5 12H20"/></svg>
+                    <span>Dim</span>
+                  </button>
+                  <button type="button" class="ctrl-seg-btn" data-sys-action="brightness_up" aria-label="Brighter">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+                    <span>Bright</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-eyebrow">SYSTEM</div>
+            <div class="sys-tiles">
+              <button type="button" class="sys-tile" data-sys-action="mission_control">
+                <svg class="sys-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7.5" height="6.5" rx="1.5"/><rect x="13" y="4" width="7.5" height="6.5" rx="1.5"/><rect x="3.5" y="13" width="17" height="7" rx="1.5"/></svg>
+                <span>Mission Control</span>
+              </button>
+              <button type="button" class="sys-tile" data-sys-action="app_expose">
+                <svg class="sys-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="2"/><path d="M9 19h9a2 2 0 0 0 2-2V9"/></svg>
+                <span>App Exposé</span>
+              </button>
+              <button type="button" class="sys-tile" data-sys-action="launchpad">
+                <svg class="sys-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="4" height="4" rx="1"/><rect x="10" y="4" width="4" height="4" rx="1"/><rect x="16" y="4" width="4" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="4" y="16" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/><rect x="16" y="16" width="4" height="4" rx="1"/></svg>
+                <span>Launchpad</span>
+              </button>
+              <button type="button" class="sys-tile" data-sys-action="spotlight">
+                <svg class="sys-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.4-4.4"/></svg>
+                <span>Spotlight</span>
+              </button>
+              <button type="button" class="sys-tile" data-sys-action="screenshot">
+                <svg class="sys-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M4 16v2.5A1.5 1.5 0 0 0 5.5 20H8M16 20h2.5a1.5 1.5 0 0 0 1.5-1.5V16"/><circle cx="12" cy="12" r="2.5"/></svg>
+                <span>Screenshot</span>
+              </button>
+            </div>
+
+            <div class="section-eyebrow">POWER</div>
+            <div class="power-tray">
+              <button type="button" class="power-card" data-sys-action="lock_screen">
+                <svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg>
+                <span>Lock</span>
+              </button>
+              <button type="button" class="power-card" data-sys-action="sleep_mac">
+                <svg viewBox="0 0 24 24"><path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5.5a7.5 7.5 0 1 0 9 9z"/></svg>
+                <span>Sleep</span>
+              </button>
+              <button type="button" class="power-card" id="btn-keep-awake" aria-pressed="false">
+                <svg viewBox="0 0 24 24"><path d="M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-4zM16 11h1.5a2 2 0 0 1 0 4H16M8 6v2M12 5v3"/></svg>
+                <span>Keep awake</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- SHEET: APPS & SHORTCUTS -->
+        <section id="sheet-apps" class="warm-sheet" hidden>
+
+          <div class="sheet-body">
+            <div class="warm-seg apps-seg">
+              <button type="button" class="warm-seg-btn is-active" data-apps-tab="running">Running Apps</button>
+              <button type="button" class="warm-seg-btn" data-apps-tab="shortcuts">Shortcuts Deck</button>
+            </div>
+
+            <div id="pane-running-apps">
+              <div id="running-apps-list" class="apps-list"></div>
+              <p id="running-apps-empty" class="empty-warm">No open apps reported by your Mac yet.</p>
+            </div>
+
+            <div id="pane-shortcuts" hidden>
+              <div class="deck-head-inline">
+                <strong id="deck-app-name">macOS System</strong>
+                <span id="deck-source-tag" class="status-badge">Preset</span>
+              </div>
+              <div id="macro-grid" class="macro-grid-warm"></div>
+
+              <div class="warm-card custom-card">
+                <div class="section-eyebrow">CUSTOM SHORTCUT</div>
+                <form id="custom-macro-form" class="custom-macro-row">
+                  <input id="custom-macro-label" type="text" class="warm-input" placeholder="Label (e.g. Build)" maxlength="28" required />
+                  <input id="custom-macro-key" type="text" class="warm-input" placeholder="cmd+shift+b" maxlength="28" required />
+                  <button type="submit" class="btn-accent">Add</button>
+                </form>
+                <div id="custom-macro-grid" class="custom-macro-list"></div>
+              </div>
+
+              <div class="warm-card custom-card">
+                <div class="section-eyebrow">APPLE SHORTCUT</div>
+                <form id="shortcut-form" class="shortcut-row">
+                  <input id="shortcut-name-input" type="text" class="warm-input" placeholder="Shortcut name (e.g. Focus Mode)" maxlength="80" required />
+                  <button type="submit" class="btn-accent">Run</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SHEET: CLIPBOARD -->
+        <section id="sheet-clipboard" class="warm-sheet" hidden>
+
+          <div class="sheet-body">
+            <div class="warm-card toggle-card">
+              <div class="toggle-copy">
+                <strong>Clipboard Sync</strong>
+                <span>Off by default for privacy. Enable to share text or images.</span>
+              </div>
+              <label class="warm-switch">
+                <input type="checkbox" id="toggle-clipboard-sync" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="warm-card clip-action-card">
+              <div class="clip-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 19V5m0 0l-5.5 5.5M12 5l5.5 5.5"/></svg>
+              </div>
+              <div class="toggle-copy">
+                <strong>Send to Mac</strong>
+                <span>Puts this device's text onto your Mac's clipboard.</span>
+              </div>
+              <button type="button" id="btn-push-clipboard" class="btn-accent-pill">Paste</button>
+            </div>
+
+            <div class="warm-card clip-action-card">
+              <div class="clip-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14m0 0l-5.5-5.5M12 19l5.5-5.5"/></svg>
+              </div>
+              <div class="toggle-copy">
+                <strong>Get from Mac</strong>
+                <span>Copies whatever is currently on your Mac clipboard.</span>
+              </div>
+              <button type="button" id="btn-pull-clipboard" class="btn-accent-pill">Get</button>
+            </div>
+
+            <div class="sheet-section">
+              <div class="card-head-row">
+                <label class="section-eyebrow" for="clipboard-box">CLIPBOARD TEXT</label>
+                <span id="clipboard-char-count" class="card-copy tabular">0 chars</span>
+              </div>
+              <textarea id="clipboard-box" class="warm-textarea" rows="3" placeholder="Paste text to send to your Mac…"></textarea>
+              <div class="chip-row">
+                <button type="button" id="btn-copy-local" class="warm-chip">Copy here</button>
+                <input id="clip-image-picker" type="file" accept="image/*" hidden />
+                <button type="button" id="btn-push-clip-image" class="warm-chip">Send image</button>
+                <button type="button" id="btn-clear-clip-image" class="warm-chip" hidden>Clear image</button>
+              </div>
+              <img id="clip-image-preview" class="clip-preview" alt="Clipboard image preview" hidden />
+              <p id="clipboard-status" class="card-copy" role="status"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SHEET: FILES -->
+        <section id="sheet-files" class="warm-sheet" hidden>
+
+          <div class="sheet-body">
+            <div id="drop-zone" class="warm-dropzone" tabindex="0">
+              <p>Drop a file here or choose one to save into <code>~/Downloads/SlateLink</code>.</p>
+              <input id="file-picker" type="file" hidden />
+              <button type="button" id="btn-pick-file" class="btn-accent">Choose file</button>
+            </div>
+            <div id="upload-progress-wrap" class="progress-wrap" hidden>
+              <div class="progress-track"><div id="upload-progress-bar" class="progress-bar"></div></div>
+              <span id="upload-progress-pct" class="card-copy tabular">0%</span>
+            </div>
+            <p id="upload-status" class="card-copy" role="status"></p>
+            <ul id="file-list" class="file-list-warm"></ul>
+            <p id="file-empty" class="empty-warm">No files sent yet.</p>
+          </div>
+        </section>
+        </div>
+      </div>
+
+      <!-- ==================== PERSISTENT NAVIGATION BAR / FLOATING PILL DOCK ==================== -->
+      <nav class="pill-dock" id="pill-dock" aria-label="Workspace controls">
+        <button type="button" id="btn-nav-touch" class="dock-btn dock-mode is-active" data-nav-mode="touch" title="Direct touch screen" aria-label="Touch screen mode" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1V7a1.5 1.5 0 0 1 3 0v3m0-1a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1.2a5.5 5.5 0 0 1-4.3-2.1L4.2 15a1.5 1.5 0 0 1 2.2-2l2.6 2.3V11"/></svg>
+          <span class="dock-label">Screen</span>
+        </button>
+
+        <button type="button" id="btn-nav-cursor" class="dock-btn dock-mode" data-nav-mode="trackpad" title="Full-screen cursor trackpad" aria-label="Cursor trackpad mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l14 6.5-6.2 1.8L10.8 19 5 4z"/></svg>
+          <span class="dock-label">Cursor</span>
+        </button>
+
+        <button type="button" id="btn-nav-split" class="dock-btn dock-mode dock-split-only" data-nav-mode="split" title="Split screen + thumb trackpad" aria-label="Split trackpad mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 12h16"/></svg>
+          <span class="dock-label">Pad</span>
+        </button>
+
+        <button type="button" id="btn-dock-kb" class="dock-btn" title="Mac keyboard" aria-label="Toggle keyboard" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h1M10.5 10h1M14 10h1M17 10h.5M7 13.5h1M10.5 13.5h3.5M17 13.5h.5"/></svg>
+          <span class="dock-label">Keys</span>
+        </button>
+
+        <button type="button" id="btn-dock-controls" class="dock-btn" data-open-sheet="controls" title="Media &amp; System Controls" aria-label="Open controls" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>
+          <span class="dock-label">Ctrls</span>
+        </button>
+
+        <button type="button" id="btn-dock-apps" class="dock-btn" data-open-sheet="apps" title="Apps &amp; Shortcuts" aria-label="Open apps and shortcuts" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>
+          <span class="dock-label">Apps</span>
+        </button>
+
+        <button type="button" id="btn-dock-more" class="dock-btn" title="More options" aria-label="More options" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <span class="dock-label">More</span>
+        </button>
+
+        <span class="dock-divider dock-desktop-only" aria-hidden="true"></span>
+
+        <button type="button" id="btn-dock-collapse" class="dock-btn dock-collapse-btn dock-desktop-only" title="Hide toolbar" aria-label="Hide toolbar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>
+        </button>
+
+        <button type="button" id="btn-unpair" class="dock-btn dock-close dock-desktop-only" title="Disconnect" aria-label="Disconnect">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
+        </button>
+      </nav>
+    </main>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

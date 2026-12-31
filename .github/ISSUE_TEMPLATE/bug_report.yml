@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a bug or crash in SlateLink
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Concise description of the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start SlateLink with ...
+        2. Open ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version & chip
+      placeholder: "e.g., macOS 15.2, Apple M3 Pro"
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: Client device & browser
+      placeholder: "e.g., iPad Pro (iPadOS 18.2), Safari"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Network mode
+      options:
+        - LAN Wi-Fi
+        - USB-Only (127.0.0.1 loopback)
+        - Mesh VPN (Tailscale / WireGuard)
+        - Headless CLI
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or snapshot output
+      description: Output from `slatelink --print-snapshot` or terminal logs (remove any private device tokens).
+      render: text

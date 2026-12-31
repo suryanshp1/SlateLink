@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  MACOSX_DEPLOYMENT_TARGET: "14.0"
+
+jobs:
+  build-dmg:
+    name: Build & Publish macOS DMG
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Rust workspace & native app bundle
+        run: |
+          cargo build --release --locked
+          swift build --package-path mac-shell -c release
+          mkdir -p dist/SlateLink.app/Contents/MacOS dist/SlateLink.app/Contents/Resources
+          cp mac-shell/.build/release/SlateLinkApp dist/SlateLink.app/Contents/MacOS/SlateLinkApp
+          cp mac-shell/Info.plist dist/SlateLink.app/Contents/Info.plist
+          cp target/release/slatelink dist/SlateLink.app/Contents/MacOS/slatelink-cli
+          chmod +x dist/SlateLink.app/Contents/MacOS/SlateLinkApp dist/SlateLink.app/Contents/MacOS/slatelink-cli
+          codesign --force --sign - dist/SlateLink.app/Contents/MacOS/slatelink-cli
+          codesign --force --sign - dist/SlateLink.app
+
+      - name: Package DMG & checksum
+        id: dmg
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          DMG="dist/SlateLink-${VERSION}.dmg"
+          STAGE="$(mktemp -d)"
+          trap 'rm -rf "$STAGE"' EXIT
+          cp -R dist/SlateLink.app "$STAGE/SlateLink.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "SlateLink ${VERSION}" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+          shasum -a 256 "$DMG" > "${DMG}.sha256"
+          echo "dmg=${DMG}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ${{ steps.dmg.outputs.dmg }}
+            ${{ steps.dmg.outputs.dmg }}.sha256
