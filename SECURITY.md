@@ -17,8 +17,8 @@ seriously.
 Use one of the following private channels:
 
 1. **Preferred:** Open a draft advisory via **GitHub Security Advisories**
-   (`https://github.com/OWNER/slatelink/security/advisories/new`).
-2. **Email fallback:** `security@example.com` *(replace with maintainer email before publishing)*.
+   (`https://github.com/suryanshp1/SlateLink/security/advisories/new`).
+2. **Email fallback:** Suryansh Pandey (`suryanshp1@gmail.com`).
 
 Include in your report:
 

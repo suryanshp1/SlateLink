@@ -7,8 +7,8 @@
 **Turn any phone, tablet, or browser into a fast, zero-cloud touchscreen, trackpad, second display, and macro deck for your Mac.**
 
 <p>
-  <a href="https://github.com/OWNER/slatelink/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/OWNER/slatelink/ci.yml?style=flat-square&label=CI&color=0F6842" alt="CI Status" />
+  <a href="https://github.com/suryanshp1/SlateLink/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/suryanshp1/SlateLink/ci.yml?style=flat-square&label=CI&color=0F6842" alt="CI Status" />
   </a>
   <a href="./LICENSE-MIT">
     <img src="https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-EC5B2A?style=flat-square" alt="License: MIT or Apache-2.0" />
@@ -43,9 +43,6 @@
 | 🔒 Zero Cloud | ⚡ Native Footprint | 📱 Zero-Install Client | 🎯 Crisp Text |
 | :--- | :--- | :--- | :--- |
 | No accounts, relays, or telemetry. Traffic stays on your LAN or USB-C loopback. | Rust core + SwiftUI shell (`~12 MB` `.app` / `5.7 MB` `.dmg`). No Electron or Tauri WebView. | Embedded offline-friendly PWA served straight from your Mac—scan a QR code and go. | VideoToolbox H.264, `ScreenCaptureKit` dirty-rect gating, and lossless 4:4:4 PNG sharpen tiles. |
-
-> [!TIP]
-> **Pre-publish checklist:** Replace `OWNER/slatelink` URLs (and placeholder emails in [SECURITY.md](./SECURITY.md) / [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)) with your organization and contact addresses before releasing.
 
 ---
 

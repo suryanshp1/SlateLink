@@ -62,8 +62,8 @@ responsible behavior and external representation include:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-`conduct@example.com` *(replace with maintainer email before publishing)*.
+reported to the community leader responsible for enforcement, Suryansh Pandey, at
+`suryanshp1@gmail.com`.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
