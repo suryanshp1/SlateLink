@@ -11,7 +11,7 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Suryansh Pandey <suryanshp1@gmail.com>"]
 repository = "https://github.com/suryanshp1/SlateLink"
-homepage = "https://slatelink.app"
+homepage = "https://slatelink-web.pages.dev"
 readme = "README.md"
 
 [workspace.dependencies]

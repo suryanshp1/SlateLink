@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Open-source repository scaffolding: dual `MIT OR Apache-2.0` licensing (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`), `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `Makefile`, `.gitignore`, `.gitattributes`, `.editorconfig`, `rustfmt.toml`, `clippy.toml`, and `.github/` CI, release, dependabot, and issue/PR templates.
+- Release workflow parity & packaging updates: `arm64` DMG naming (`SlateLink-<version>-arm64.dmg` with basename `.sha256`), generated `appcast.xml`, optional Developer ID signing/notarization (`scripts/notarize.sh`), version bump helper (`scripts/bump-version.sh`), Homebrew tap sync (`suryanshp1/homebrew-tap`), and `SlateLink-web` release dispatch.
 
 ## [0.1.0] - 2026-12-30
 

@@ -39,6 +39,7 @@ PY
 if [[ -d "$ROOT/dist/SlateLink.app" ]]; then
   echo "App bundle size: $(du -sh "$ROOT/dist/SlateLink.app" | cut -f1) (SLO <= 15 MB)"
 fi
-if [[ -f "$ROOT/dist/SlateLink-0.1.0.dmg" ]]; then
-  echo "DMG size: $(du -sh "$ROOT/dist/SlateLink-0.1.0.dmg" | cut -f1) (SLO <= 15 MB)"
+DMG_FILE="$(ls -t "$ROOT"/dist/SlateLink-*.dmg 2>/dev/null | head -n 1 || true)"
+if [[ -n "$DMG_FILE" ]]; then
+  echo "DMG size ($DMG_FILE): $(du -sh "$DMG_FILE" | cut -f1) (SLO <= 15 MB)"
 fi

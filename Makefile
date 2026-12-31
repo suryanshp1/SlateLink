@@ -26,7 +26,7 @@ check: lint test ## Run clippy and unit tests
 app: ## Build native macOS dist/SlateLink.app bundle
 	./scripts/build-app.sh
 
-dmg: ## Package dist/SlateLink-0.1.0.dmg
+dmg: ## Package dist/SlateLink-<version>-arm64.dmg (+ .sha256)
 	./scripts/package-dmg.sh
 
 verify: ## Run end-to-end verification script

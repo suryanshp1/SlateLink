@@ -1,60 +1,222 @@
-name: Release
+name: SlateLink macOS Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
-  CARGO_TERM_COLOR: always
   MACOSX_DEPLOYMENT_TARGET: "14.0"
+  CARGO_TERM_COLOR: always
 
 jobs:
-  build-dmg:
-    name: Build & Publish macOS DMG
+  build-sign-release:
+    name: Build, Verify & Publish macOS arm64 DMG
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache Cargo
-        uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2
 
-      - name: Build Rust workspace & native app bundle
+      - name: Verify tag matches Cargo.toml and Info.plist
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          CARGO="$(awk -F'"' '/^\[workspace\.package\]/{p=1;next} /^\[/{p=0} p&&/^version *=/{print $2; exit}' Cargo.toml)"
+          PLIST="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' mac-shell/Info.plist)"
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' mac-shell/Info.plist)"
+          if [[ "$TAG" != "$CARGO" || "$TAG" != "$PLIST" ]]; then
+            echo "::error::Tag v$TAG mismatches Cargo.toml=$CARGO Info.plist=$PLIST"
+            exit 1
+          fi
+          echo "VERSION=$TAG" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
+
+      - name: Resolve version (manual dry-run)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: |
+          set -euo pipefail
+          echo "VERSION=$(awk -F'"' '/^\[workspace\.package\]/{p=1;next} /^\[/{p=0} p&&/^version *=/{print $2; exit}' Cargo.toml)" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' mac-shell/Info.plist)" >> "$GITHUB_ENV"
+
+      - name: Run Rust & JS unit tests
+        run: |
+          set -euo pipefail
+          cargo test --workspace --locked
+          node --test tests/input-mapper.test.mjs
+
+      - name: Build release binaries, native mac-shell & DMG
+        run: |
+          set -euo pipefail
           cargo build --release --locked
-          swift build --package-path mac-shell -c release
-          mkdir -p dist/SlateLink.app/Contents/MacOS dist/SlateLink.app/Contents/Resources
-          cp mac-shell/.build/release/SlateLinkApp dist/SlateLink.app/Contents/MacOS/SlateLinkApp
-          cp mac-shell/Info.plist dist/SlateLink.app/Contents/Info.plist
-          cp target/release/slatelink dist/SlateLink.app/Contents/MacOS/slatelink-cli
-          chmod +x dist/SlateLink.app/Contents/MacOS/SlateLinkApp dist/SlateLink.app/Contents/MacOS/slatelink-cli
-          codesign --force --sign - dist/SlateLink.app/Contents/MacOS/slatelink-cli
-          codesign --force --sign - dist/SlateLink.app
+          ./scripts/build-app.sh
+          ./scripts/package-dmg.sh
 
-      - name: Package DMG & checksum
-        id: dmg
+      - name: Verify E2E & release benchmarks
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          DMG="dist/SlateLink-${VERSION}.dmg"
-          STAGE="$(mktemp -d)"
-          trap 'rm -rf "$STAGE"' EXIT
-          cp -R dist/SlateLink.app "$STAGE/SlateLink.app"
-          ln -s /Applications "$STAGE/Applications"
-          hdiutil create -volname "SlateLink ${VERSION}" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
-          shasum -a 256 "$DMG" > "${DMG}.sha256"
-          echo "dmg=${DMG}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          chmod +x scripts/verify-e2e.sh scripts/benchmark.sh
+          ./scripts/verify-e2e.sh
+          ./scripts/benchmark.sh
 
-      - name: Upload release artifacts
+      - name: Import Developer ID cert & API key (when configured)
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${APPLE_CERTIFICATE_P12_BASE64:-}" ]]; then
+            echo "::notice::No Developer ID certificate configured; release will be ad-hoc signed."
+            exit 0
+          fi
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          rm -f "$RUNNER_TEMP/cert.p12"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          if [[ -n "${APPLE_API_KEY_P8_BASE64:-}" ]]; then
+            echo "$APPLE_API_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+            chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+            echo "APPLE_API_KEY_P8_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          fi
+
+      - name: Developer ID sign, notarize & staple (when configured)
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${APPLE_SIGNING_IDENTITY:-}" && -n "${APPLE_API_KEY_P8_PATH:-}" ]]; then
+            chmod +x scripts/notarize.sh
+            ./scripts/notarize.sh
+          fi
+
+      - name: Generate SHA-256 & appcast.xml
+        run: |
+          set -euo pipefail
+          DMG="dist/SlateLink-${VERSION}-arm64.dmg"
+          [[ -f "$DMG" ]] || { echo "::error::Missing $DMG"; exit 1; }
+          (cd dist && shasum -a 256 "SlateLink-${VERSION}-arm64.dmg" > "SlateLink-${VERSION}-arm64.dmg.sha256")
+          cat "${DMG}.sha256"
+          LENGTH="$(stat -f%z "$DMG")"
+          cat > dist/appcast.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <channel>
+              <title>SlateLink Updates</title>
+              <link>https://github.com/suryanshp1/SlateLink/releases/latest/download/appcast.xml</link>
+              <description>Release feed for SlateLink macOS.</description>
+              <language>en</language>
+              <item>
+                <title>SlateLink ${VERSION}</title>
+                <sparkle:version>${BUILD_NUMBER}</sparkle:version>
+                <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <enclosure
+                  url="https://github.com/suryanshp1/SlateLink/releases/download/v${VERSION}/SlateLink-${VERSION}-arm64.dmg"
+                  length="${LENGTH}"
+                  type="application/octet-stream" />
+              </item>
+            </channel>
+          </rss>
+          EOF
+
+      - name: Clean up keychain & API key
+        if: always()
+        run: |
+          [[ -n "${KEYCHAIN_PATH:-}" && -f "$KEYCHAIN_PATH" ]] && security delete-keychain "$KEYCHAIN_PATH" || true
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Upload dry-run artifact
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlateLink-${{ env.VERSION }}-arm64
+          path: |
+            dist/SlateLink-*-arm64.dmg
+            dist/SlateLink-*-arm64.dmg.sha256
+            dist/appcast.xml
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          draft: false
           files: |
-            ${{ steps.dmg.outputs.dmg }}
-            ${{ steps.dmg.outputs.dmg }}.sha256
+            dist/SlateLink-*-arm64.dmg
+            dist/SlateLink-*-arm64.dmg.sha256
+            dist/appcast.xml
+
+      - name: Update Homebrew tap (Casks/slatelink.rb)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${HOMEBREW_TAP_TOKEN:-}" ]]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN not set; skipping tap update."
+            exit 0
+          fi
+          SHA256="$(awk '{print $1}' "dist/SlateLink-${VERSION}-arm64.dmg.sha256")"
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::invalid sha256 '$SHA256'"; exit 1; }
+
+          TAP_DIR="$RUNNER_TEMP/homebrew-tap"
+          GIT_TERMINAL_PROMPT=0 git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/suryanshp1/homebrew-tap.git" "$TAP_DIR"
+          CASK="$TAP_DIR/Casks/slatelink.rb"
+          mkdir -p "$TAP_DIR/Casks"
+          cp packaging/slatelink.rb "$CASK"
+          sed -i '' -E "s/^([[:space:]]*version \")[^\"]+(\")/\1${VERSION}\2/" "$CASK"
+          sed -i '' -E "s/^([[:space:]]*sha256 \")[^\"]+(\")/\1${SHA256}\2/" "$CASK"
+          grep -qE "^[[:space:]]*version \"${VERSION}\"$" "$CASK"
+          grep -qE "^[[:space:]]*sha256 \"${SHA256}\"$" "$CASK"
+          ruby -c "$CASK"
+
+          cd "$TAP_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/slatelink.rb
+          git diff --cached --quiet && { echo "Cask unchanged"; exit 0; }
+          git commit -m "chore(cask): bump slatelink to v${VERSION}"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+            sleep $((i * 5))
+          done
+          echo "::error::Failed to push tap after 3 attempts"
+          exit 1
+
+      - name: Trigger SlateLink-web rebuild
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          WEB_DISPATCH_TOKEN: ${{ secrets.WEB_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "${WEB_DISPATCH_TOKEN:-}" ]]; then
+            echo "::notice::WEB_DISPATCH_TOKEN not set; run 'npm run deploy' in SlateLink-web manually."
+            exit 0
+          fi
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${WEB_DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/suryanshp1/SlateLink-web/dispatches" \
+            -d "{\"event_type\":\"release_published\",\"client_payload\":{\"version\":\"${VERSION}\"}}"

@@ -106,6 +106,20 @@
 
 ## Quick Start
 
+### Install via Homebrew
+
+```bash
+brew install --cask suryanshp1/tap/slatelink
+```
+
+If macOS Gatekeeper blocks the first launch of an ad-hoc signed build:
+
+```bash
+xattr -cr /Applications/SlateLink.app
+```
+
+Website & docs: [slatelink-web.pages.dev](https://slatelink-web.pages.dev)
+
 ### 1. Run Tests
 
 ```bash
@@ -132,7 +146,7 @@ Open `http://127.0.0.1:8420` in your browser, or omit `--usb-only` to bind to yo
 
 ```bash
 ./scripts/build-app.sh      # Builds Rust staticlib + CLI + SwiftUI shell -> dist/SlateLink.app
-./scripts/package-dmg.sh    # Packages dist/SlateLink-0.1.0.dmg (+ .sha256)
+./scripts/package-dmg.sh    # Packages dist/SlateLink-0.1.0-arm64.dmg (+ .sha256)
 ```
 
 Set `SLATELINK_UNIVERSAL=1` for an `arm64 + x86_64` universal build, or `SLATELINK_DEV_ID` / `SLATELINK_NOTARY_PROFILE` to sign and notarize.
@@ -156,7 +170,7 @@ lint         Run Clippy across all targets
 lint-strict  Run Clippy with -D warnings
 check        Run lint + test
 app          Build native dist/SlateLink.app bundle
-dmg          Package dist/SlateLink-0.1.0.dmg
+dmg          Package dist/SlateLink-0.1.0-arm64.dmg
 verify       Run scripts/verify-e2e.sh
 bench        Run scripts/benchmark.sh
 clean        Remove target/, mac-shell/.build/, and dist/
